@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a5bd8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Uống nước">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>Uống nước</title>
+<meta name="claude:search" content="Ứng dụng nhắc uống nước hằng ngày kiểu iPhone. Ghi từng lần uống, xem ly nước dâng theo mục tiêu, thống kê 7 ngày, chuỗi ngày và huy hiệu. Còn gọi là water tracker, hydration reminder.">
+<style>
+  :root{
+    --accent:#0a7cff; --accent2:#22c3ee; --good:#22c55e; --warm:#ff9f0a;
+    --bg:#f2f4f8; --card:#ffffff; --text:#0f1b2b; --muted:#7a8699; --line:#e8ecf2; --soft:#eef5ff;
+    --hero1:#0a5bd8; --hero2:#2bb6f0;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{--bg:#000; --card:#1c1c1e; --text:#f2f4f7; --muted:#8e8e93; --line:#2c2c2e; --soft:#10243d; --hero1:#06357f; --hero2:#0c76b8}
+  }
+  :root[data-theme=dark]{--bg:#000; --card:#1c1c1e; --text:#f2f4f7; --muted:#8e8e93; --line:#2c2c2e; --soft:#10243d; --hero1:#06357f; --hero2:#0c76b8}
+  :root[data-theme=light]{--bg:#f2f4f8; --card:#ffffff; --text:#0f1b2b; --muted:#7a8699; --line:#e8ecf2; --soft:#eef5ff; --hero1:#0a5bd8; --hero2:#2bb6f0}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font:17px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;background:var(--bg);color:var(--text);
+       padding-bottom:calc(96px + env(safe-area-inset-bottom));-webkit-font-smoothing:antialiased}
+  button{font:inherit;cursor:pointer}
+
+  /* Hero */
+  .hero{background:linear-gradient(165deg,var(--hero1),var(--hero2));color:#fff;
+        padding:calc(14px + env(safe-area-inset-top)) 20px 64px;border-radius:0 0 32px 32px;position:relative;overflow:hidden}
+  .hero.small{padding-bottom:28px}
+  .hero::after{content:"";position:absolute;width:320px;height:320px;border-radius:50%;background:#ffffff14;top:-140px;right:-110px}
+  .top{display:flex;justify-content:space-between;align-items:center;position:relative;z-index:1}
+  .hello{font-size:14px;opacity:.8}
+  .title{font-size:28px;font-weight:700;letter-spacing:-.4px}
+  .pill{font-size:13px;background:#ffffff26;padding:6px 12px;border-radius:99px;backdrop-filter:blur(8px)}
+
+  .glass{width:210px;height:210px;border-radius:50%;margin:22px auto 10px;position:relative;overflow:hidden;
+         background:#ffffff1f;box-shadow:inset 0 0 0 6px #ffffff33,0 20px 40px #00285c40;z-index:1}
+  .water{position:absolute;left:0;right:0;bottom:0;height:0%;transition:height .8s cubic-bezier(.2,.8,.2,1)}
+  .wave{position:absolute;left:0;width:200%;height:24px;top:-22px;animation:wave 4s linear infinite}
+  .wave.b{opacity:.5;animation-duration:6s;top:-18px}
+  .water .fill{position:absolute;inset:0;background:linear-gradient(#ffffffee,#dff4ff)}
+  @keyframes wave{to{transform:translateX(-50%)}}
+  .glass .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:2;
+                 mix-blend-mode:difference;color:#fff}
+  .big{font-size:46px;font-weight:700;letter-spacing:-1px;line-height:1}
+  .unit{font-size:15px;opacity:.85;margin-top:4px}
+  .pct{text-align:center;font-size:15px;opacity:.9;position:relative;z-index:1}
+
+  /* Stats chips */
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:-40px 16px 0;position:relative;z-index:2}
+  .stat{background:var(--card);border-radius:18px;padding:12px 10px;text-align:center;box-shadow:0 6px 20px #0b2a5a14}
+  .stat b{display:block;font-size:19px;letter-spacing:-.3px}
+  .stat span{font-size:12px;color:var(--muted)}
+
+  .section{margin:22px 16px 0}
+  .label{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin:0 6px 8px;display:flex;justify-content:space-between}
+  .label a{color:var(--accent);text-transform:none;letter-spacing:0;font-size:14px;text-decoration:none}
+  .card{background:var(--card);border-radius:18px;overflow:hidden}
+  .pad{padding:16px}
+
+  /* Quick add */
+  .quick{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .tile{border:0;background:var(--card);color:var(--text);border-radius:18px;padding:12px 4px;
+        display:flex;flex-direction:column;align-items:center;gap:6px;transition:transform .12s}
+  .tile:active{transform:scale(.95)}
+  .tile .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:22px;background:var(--soft)}
+  .tile .ml{font-weight:600;font-size:15px}
+  .tile .sub{font-size:11px;color:var(--muted);margin-top:-4px}
+
+  /* Rows */
+  .row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:.5px solid var(--line)}
+  .row:last-child{border-bottom:0}
+  .dot{width:34px;height:34px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:17px;flex:none}
+  .grow{flex:1;min-width:0}
+  .t{font-size:13px;color:var(--muted)}
+  .x{border:0;background:var(--line);color:var(--muted);width:28px;height:28px;border-radius:50%;font-size:14px;line-height:1}
+  .empty{padding:22px 16px;text-align:center;color:var(--muted);font-size:15px}
+
+  /* Settings list */
+  .set{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:.5px solid var(--line);margin:0;gap:10px}
+  .set:last-child{border-bottom:0}
+  .set input,.set select{font:inherit;border:0;background:transparent;color:var(--accent);text-align:right;width:130px;padding:0;-webkit-appearance:none;appearance:none}
+  .set input:focus,.set select:focus{outline:none}
+  .switch{position:relative;width:51px;height:31px;flex:none}
+  .switch input{opacity:0;width:0;height:0;position:absolute}
+  .switch span{position:absolute;inset:0;background:var(--line);border-radius:99px;transition:.2s}
+  .switch span::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px #0003;transition:.2s}
+  .switch input:checked+span{background:var(--good)}
+  .switch input:checked+span::after{transform:translateX(20px)}
+
+  .actions{display:grid;gap:10px;margin-top:12px}
+  .btn{border:0;border-radius:14px;padding:15px;font-weight:600;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;
+       box-shadow:0 8px 20px #0a7cff40;width:100%}
+  .btn.ghost{background:var(--card);color:var(--accent);box-shadow:none}
+  .steps{font-size:15px}
+  .steps ol{margin:10px 0 0;padding-left:20px}
+  .steps li{margin-bottom:8px}
+  .set input[type=text]{width:150px}
+  .note{font-size:13px;color:var(--muted);margin:10px 6px 0;line-height:1.45}
+
+  #banner{display:none;margin:16px 16px 0;background:var(--card);border-radius:16px;padding:12px 14px;font-size:14px;border-left:4px solid var(--warm)}
+
+  .watchcard{width:100%;border:0;background:var(--card);color:var(--text);border-radius:18px;padding:14px 16px;display:flex;align-items:center;gap:12px;text-align:left}
+  .watchcard b{display:block;font-size:16px}
+  .wic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-size:24px;background:linear-gradient(135deg,#1f2937,#4b5563);flex:none}
+  .watchcard.ok .wic{background:linear-gradient(135deg,#16a34a,#4ade80)}
+  .chev{color:var(--muted);font-size:24px;line-height:1}
+  .rowbtn{width:100%;border:0;background:none;color:var(--text);font:inherit;text-align:left}
+  .wsteps{padding:4px 0}
+  .wstep{display:flex;gap:12px;padding:12px 16px;border-bottom:.5px solid var(--line)}
+  .wstep:last-child{border-bottom:0}
+  .wstep .t{margin-top:2px;font-size:14px;line-height:1.45}
+  .num{width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-size:14px;font-weight:700;display:grid;place-items:center;flex:none;margin-top:1px}
+  .btn.small{padding:10px 12px;font-size:15px;margin-top:10px;box-shadow:none;width:auto}
+  .btn.ghost2{background:var(--soft);color:var(--accent)}
+  .two{display:flex;gap:8px;flex-wrap:wrap}
+  .auto{padding:6px 16px 16px}
+  .astep{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:.5px solid var(--line);font-size:15px}
+  .astep .st{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;flex:none;background:var(--line);color:var(--muted)}
+  .astep.now .st{background:var(--accent);color:#fff}
+  .astep.done .st{background:var(--good);color:#fff}
+  .astep.done .grow{color:var(--muted)}
+  .auto .btn{margin-top:14px}
+  .manual{margin-top:10px;font-size:15px;border-left:4px solid var(--warm)}
+  .more{margin-top:10px}
+  .more summary{color:var(--accent);font-size:15px;padding:8px 6px;cursor:pointer}
+  /* Chart */
+  .chart{display:flex;align-items:flex-end;gap:8px;height:150px;padding:8px 4px 0;position:relative}
+  .chart .goal-line{position:absolute;left:0;right:0;border-top:1.5px dashed var(--muted);opacity:.5}
+  .bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+  .bar i{display:block;width:100%;max-width:30px;border-radius:8px 8px 4px 4px;background:linear-gradient(var(--accent2),var(--accent));min-height:4px}
+  .bar.ok i{background:linear-gradient(#4ade80,var(--good))}
+  .bar.today span{color:var(--accent);font-weight:700}
+  .bar span{font-size:12px;color:var(--muted)}
+  .kpis{display:grid;grid-template-columns:repeat(3,1fr);border-top:.5px solid var(--line);margin-top:14px}
+  .kpis div{text-align:center;padding:12px 4px}
+  .kpis b{display:block;font-size:20px}
+  .kpis span{font-size:12px;color:var(--muted)}
+
+  /* Badges */
+  .badges{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .badge{background:var(--card);border-radius:18px;padding:14px 8px;text-align:center}
+  .badge .e{font-size:30px;line-height:1.2}
+  .badge b{display:block;font-size:13px;margin-top:4px}
+  .badge span{font-size:11px;color:var(--muted)}
+  .badge.locked .e{filter:grayscale(1);opacity:.35}
+  .badge.locked b{color:var(--muted)}
+
+  /* Tab bar */
+  .tabbar{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);z-index:20;
+          padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--card) 82%,transparent);
+          backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--line)}
+  .tabbar button{border:0;background:none;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;padding:4px}
+  .tabbar button .i{font-size:22px;filter:grayscale(1);opacity:.6}
+  .tabbar button.on{color:var(--accent);font-weight:600}
+  .tabbar button.on .i{filter:none;opacity:1}
+  .page{display:none}
+  .page.on{display:block;animation:fade .25s}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}}
+
+  /* Sheet */
+  .scrim{position:fixed;inset:0;background:#0006;z-index:30;opacity:0;pointer-events:none;transition:.25s}
+  .scrim.on{opacity:1;pointer-events:auto}
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:31;background:var(--bg);border-radius:22px 22px 0 0;
+         padding:8px 16px calc(20px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility .3s;max-height:88vh;overflow:auto;visibility:hidden}
+  .sheet.on{transform:none;visibility:visible}
+  .grab{width:38px;height:5px;border-radius:99px;background:var(--line);margin:0 auto 12px}
+  .sheet h3{margin:0 0 14px;font-size:20px;text-align:center}
+  .types{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+  .types .tile{border:2px solid transparent}
+  .types .tile.on{border-color:var(--accent)}
+  .amount{display:flex;align-items:center;justify-content:center;gap:16px;margin:8px 0 6px}
+  .amount button{width:48px;height:48px;border-radius:50%;border:0;background:var(--card);color:var(--accent);font-size:26px}
+  .amount b{font-size:40px;min-width:150px;text-align:center}
+  .hint{text-align:center;color:var(--muted);font-size:14px;margin-bottom:14px}
+  .goalres{text-align:center;font-size:15px;color:var(--muted);margin:14px 0}
+  .goalres b{display:block;font-size:40px;color:var(--text)}
+
+  /* Toast */
+  .toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:25;background:#1c1c1ef2;color:#fff;
+         border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;font-size:15px;
+         transform:translateY(20px);opacity:0;pointer-events:none;transition:.25s}
+  .toast.on{transform:none;opacity:1;pointer-events:auto}
+  .toast button{border:0;background:none;color:#5ac8fa;font-weight:600}
+
+  .confetti{position:fixed;top:-10px;font-size:22px;z-index:40;animation:fall 2.4s ease-in forwards;pointer-events:none}
+  @keyframes fall{to{transform:translateY(105vh) rotate(540deg);opacity:.2}}
+</style>
+</head>
+<body>
+
+<!-- ===== Hôm nay ===== -->
+<main class="page on" id="p-today">
+  <header class="hero">
+    <div class="top">
+      <div><div class="hello" id="hello">Xin chào</div><div class="title">Uống nước</div></div>
+      <div class="pill" id="streakPill">🔥 0 ngày</div>
+    </div>
+    <div class="glass">
+      <div class="water" id="water">
+        <svg class="wave" viewBox="0 0 400 24" preserveAspectRatio="none"><path d="M0 12 Q50 0 100 12 T200 12 T300 12 T400 12 V24 H0Z" fill="#ffffffee"/></svg>
+        <svg class="wave b" viewBox="0 0 400 24" preserveAspectRatio="none"><path d="M0 12 Q50 24 100 12 T200 12 T300 12 T400 12 V24 H0Z" fill="#ffffff"/></svg>
+        <div class="fill"></div>
+      </div>
+      <div class="center"><div class="big" id="total">0</div><div class="unit">/ <span id="goalTxt">2000</span> ml</div></div>
+    </div>
+    <div class="pct" id="nextTxt"></div>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><b id="left">0</b><span>ml còn lại</span></div>
+    <div class="stat"><b id="next">--:--</b><span>lần nhắc tới</span></div>
+    <div class="stat"><b id="cups">0</b><span>lần uống</span></div>
+  </div>
+
+  <div id="banner"></div>
+
+  <div class="section">
+    <button class="watchcard" id="watchOpen">
+      <span class="wic">⌚</span>
+      <span class="grow"><b>Nhắc trên Huawei Watch GT 4</b><span class="t" id="watchStatus">Chưa cài · bấm để cài tự động</span></span>
+      <span class="chev">›</span>
+    </button>
+  </div>
+
+  <div class="section">
+    <div class="label">Thêm nhanh</div>
+    <div class="quick" id="quick"></div>
+  </div>
+
+  <div class="section">
+    <div class="label">Hôm nay</div>
+    <div class="card"><div id="log"></div><div class="empty" id="empty">Chưa uống ly nào. Bắt đầu thôi 💧</div></div>
+  </div>
+</main>
+
+<!-- ===== Thống kê ===== -->
+<main class="page" id="p-stats">
+  <header class="hero small">
+    <div class="top"><div><div class="hello">7 ngày qua</div><div class="title">Thống kê</div></div><div class="pill" id="streakPill2">🔥 0 ngày</div></div>
+  </header>
+  <div class="section">
+    <div class="card pad">
+      <div class="chart" id="chart"></div>
+      <div class="kpis">
+        <div><b id="avg">0</b><span>ml trung bình</span></div>
+        <div><b id="hit">0/7</b><span>ngày đạt</span></div>
+        <div><b id="best">0</b><span>chuỗi dài nhất</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="section">
+    <div class="label">Huy hiệu</div>
+    <div class="badges" id="badges"></div>
+  </div>
+</main>
+
+<!-- ===== Cài đặt ===== -->
+<main class="page" id="p-settings">
+  <header class="hero small">
+    <div class="top"><div><div class="hello">Tuỳ chỉnh</div><div class="title">Cài đặt</div></div></div>
+  </header>
+  <div class="section">
+    <div class="label">Mục tiêu <a href="#" id="calcOpen">Tính giúp tôi</a></div>
+    <div class="card">
+      <label class="set">Mục tiêu mỗi ngày (ml) <input type="number" id="goal" min="500" step="100" inputmode="numeric"></label>
+      <label class="set">Một ly (ml) <input type="number" id="cup" min="50" step="50" inputmode="numeric"></label>
+    </div>
+  </div>
+  <div class="section">
+    <div class="label">Nhắc nhở</div>
+    <div class="card">
+      <label class="set">Bắt đầu lúc <input type="time" id="start"></label>
+      <label class="set">Kết thúc lúc <input type="time" id="end"></label>
+      <label class="set">Nhắc mỗi (phút) <input type="number" id="every" min="15" step="15" inputmode="numeric"></label>
+      <label class="set">Ngừng nhắc khi đủ nước <span class="switch"><input type="checkbox" id="stopWhenDone"><span></span></span></label>
+    </div>
+    <div class="actions">
+      <button class="btn" id="icsBtn">📅 Thêm lịch nhắc vào iPhone</button>
+      <button class="btn ghost" id="notifBtn">🔔 Bật thông báo</button>
+    </div>
+    <p class="note">Để đồng hồ Huawei GT 4 rung nhắc: bấm “Thêm lịch nhắc vào iPhone”, mở file và thêm vào app Lịch. iPhone báo đúng giờ kể cả khi đã đóng app, và Huawei Health chuyển thông báo lên đồng hồ. Lịch này nhắc đều mỗi ngày nên không tự tắt khi bạn đã đủ nước.</p>
+  </div>
+  <div class="section">
+    <div class="label">Đồng hồ</div>
+    <div class="card"><button class="set rowbtn" id="watchOpen2">⌚ Huawei Watch GT 4 <span class="chev">›</span></button></div>
+  </div>
+  <div class="section">
+    <div class="label">Apple Health <a href="#" id="healthHelpBtn">Cách cài</a></div>
+    <div class="card">
+      <label class="set">Ghi vào Apple Health <span class="switch"><input type="checkbox" id="health"><span></span></span></label>
+      <label class="set">Tên phím tắt <input type="text" id="shortcutName" autocomplete="off"></label>
+    </div>
+    <div class="card pad steps" id="healthHelp" style="margin-top:10px;display:none">
+      <b>Tạo phím tắt một lần (khoảng 1 phút)</b>
+      <ol>
+        <li>Mở app <b>Phím tắt</b> (Shortcuts), bấm <b>+</b> để tạo mới.</li>
+        <li>Đặt tên đúng là <b id="scName2">Ghi nước</b>.</li>
+        <li>Thêm tác vụ <b>Lấy số từ đầu vào</b> (Get Numbers from Input).</li>
+        <li>Thêm tác vụ <b>Ghi mẫu sức khoẻ</b> (Log Health Sample), chọn loại <b>Nước</b>, giá trị là <b>Số</b> ở bước trên, đơn vị <b>mL</b>.</li>
+        <li>Bấm vào tên phím tắt ở trên cùng, chọn <b>Chi tiết</b> rồi bật nhận <b>Văn bản</b> làm đầu vào nếu có tuỳ chọn này.</li>
+        <li>Quay lại đây, bật <b>Ghi vào Apple Health</b> rồi thêm một ly. Lần đầu iPhone sẽ hỏi quyền ghi vào Sức khoẻ, bấm <b>Cho phép</b>.</li>
+      </ol>
+      <p class="note" style="margin:8px 0 0">Mỗi lần thêm đồ uống, iPhone mở nhanh app Phím tắt để ghi rồi bạn vuốt quay lại. Lượng ghi vào Sức khoẻ là lượng đã tính theo % nước. Hoàn tác trong app không xoá được bản ghi trong Sức khoẻ, bạn xoá trong app Sức khoẻ nếu cần.</p>
+    </div>
+  </div>
+  <div class="section">
+    <div class="label">Dữ liệu</div>
+    <div class="card">
+      <button class="set btn ghost" style="border-radius:0" id="exportBtn">⬇️ Sao lưu dữ liệu</button>
+      <button class="set btn ghost" style="border-radius:0" id="importBtn">⬆️ Khôi phục từ file</button>
+    </div>
+    <input type="file" id="importFile" accept="application/json" hidden>
+  </div>
+</main>
+
+<nav class="tabbar">
+  <button data-p="p-today" class="on"><span class="i">💧</span>Hôm nay</button>
+  <button data-p="p-stats"><span class="i">📊</span>Thống kê</button>
+  <button data-p="p-settings"><span class="i">⚙️</span>Cài đặt</button>
+</nav>
+
+<!-- Sheet: thêm đồ uống -->
+<div class="scrim" id="scrim"></div>
+<section class="sheet" id="drinkSheet">
+  <div class="grab"></div>
+  <h3>Thêm đồ uống</h3>
+  <div class="types" id="types"></div>
+  <div class="amount"><button id="minus">−</button><b><span id="amt">250</span> ml</b><button id="plus">+</button></div>
+  <div class="hint" id="hint"></div>
+  <button class="btn" id="addDrink">Thêm</button>
+</section>
+
+<!-- Sheet: tính mục tiêu -->
+<section class="sheet" id="calcSheet">
+  <div class="grab"></div>
+  <h3>Tính lượng nước cần uống</h3>
+  <div class="card">
+    <label class="set">Cân nặng (kg) <input type="number" id="weight" min="30" max="200" inputmode="numeric"></label>
+    <label class="set">Vận động mỗi ngày
+      <select id="activity"><option value="0">Ít vận động</option><option value="350">Khoảng 30 phút</option><option value="700">Khoảng 1 giờ</option><option value="1000">Trên 1 giờ</option></select></label>
+    <label class="set">Trời nóng hôm nay <span class="switch"><input type="checkbox" id="hot"><span></span></span></label>
+  </div>
+  <div class="goalres">Gợi ý cho bạn<b><span id="calcRes">2.000</span> ml</b>35 ml × cân nặng, cộng thêm khi vận động và trời nóng</div>
+  <button class="btn" id="applyGoal">Dùng mục tiêu này</button>
+</section>
+
+<!-- Sheet: Huawei Watch GT 4 -->
+<section class="sheet" id="watchSheet">
+  <div class="grab"></div>
+  <h3>⌚ Nhắc trên Huawei Watch GT 4</h3>
+  <p class="hint" style="margin-top:-6px">Đồng hồ rung theo thông báo của iPhone. Bấm nút xanh vài lần, app tự làm phần còn lại.</p>
+  <div class="card auto">
+    <div id="autoList"></div>
+    <button class="btn" id="autoBtn">⚡ Cài đặt tự động</button>
+    <div class="t" id="autoHint" style="text-align:center;margin-top:8px"></div>
+  </div>
+  <div class="card pad manual">
+    <b>Một việc bạn tự bật (chỉ 1 lần)</b>
+    <div class="t" style="margin-top:4px">Huawei không cho app khác bật hộ: mở <b>Huawei Health</b> › <b>Thiết bị</b> › <b>WATCH GT 4</b> › <b>Thông báo</b> › bật cho <b>Lịch</b>. Nếu iPhone hỏi <b>Chia sẻ thông báo hệ thống</b> thì bấm <b>Cho phép</b>.</div>
+  </div>
+  <details class="more"><summary>Cài thủ công từng bước</summary>
+  <div class="card wsteps">
+    <div class="wstep"><span class="num">1</span><div class="grow"><b>Thêm lịch nhắc vào iPhone</b>
+      <div class="t">Mở file vừa tải, bấm <b>Thêm tất cả</b> vào app Lịch. Mỗi ngày iPhone sẽ báo từ <span id="wRange">08:00 đến 21:00</span>, cách nhau <span id="wEvery">60</span> phút.</div>
+      <button class="btn small" id="icsBtn2">📅 Tải lịch nhắc</button></div></div>
+    <div class="wstep"><span class="num">2</span><div class="grow"><b>Bật thông báo của Lịch trên iPhone</b>
+      <div class="t">Cài đặt › Thông báo › <b>Lịch</b> › bật <b>Cho phép thông báo</b>.</div></div></div>
+    <div class="wstep"><span class="num">3</span><div class="grow"><b>Cho đồng hồ nhận thông báo</b>
+      <div class="t">Mở app <b>Huawei Health</b> › <b>Thiết bị</b> › chọn <b>HUAWEI WATCH GT 4</b> › <b>Thông báo</b> › bật, rồi bật cho <b>Lịch</b>. Nếu iPhone hỏi <b>Chia sẻ thông báo hệ thống</b> thì bấm <b>Cho phép</b>.</div></div></div>
+    <div class="wstep"><span class="num">4</span><div class="grow"><b>Gửi thử</b>
+      <div class="t">Bấm nút dưới, rồi <b>khoá màn hình iPhone</b>. Đồng hồ thường chỉ rung khi iPhone đang khoá.</div>
+      <div class="two"><button class="btn small" id="testNotif">🔔 Thông báo ngay</button><button class="btn small ghost2" id="testIcs">⏱ Nhắc thử sau 2 phút</button></div></div></div>
+  </div>
+  </details>
+  <p class="note">“Nhắc thử sau 2 phút” tải một lịch nhắc dùng một lần, chạy được cả khi app đã đóng. Muốn đổi giờ nhắc thì sửa trong Cài đặt rồi tải lại lịch (xoá lịch cũ trong app Lịch trước để khỏi bị nhắc trùng).</p>
+  <button class="btn" id="watchDone" style="margin-top:12px">Tôi đã cài xong</button>
+</section>
+
+<div class="toast" id="toast"><span id="toastTxt"></span><button id="undoBtn">Hoàn tác</button></div>
+
+<script src="app.js"></script>
+</body>
+</html>
